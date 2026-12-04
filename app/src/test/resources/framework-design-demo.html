@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShopEase — Framework Design Interview Exercise</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;color:#202124;background:#f5f7fb}
+header{background:#18243a;color:white;padding:22px max(24px,calc((100% - 1050px)/2))}header h1{margin:0 0 6px}header p{margin:0;color:#d9e1f2}
+main{max-width:1050px;margin:24px auto;padding:0 18px 40px}.panel,.toolbar{background:white;border:1px solid #e0e5ee;border-radius:12px;padding:18px;margin-bottom:16px}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}label{font-weight:600;font-size:14px}input,select{padding:10px;border:1px solid #cbd2df;border-radius:7px;font-size:14px}
+button{border:0;border-radius:7px;padding:10px 13px;cursor:pointer;background:#2457d6;color:white;font-weight:600}button:disabled{opacity:.45;cursor:not-allowed}button.secondary{background:#e9eefb;color:#183d9c}button.danger{background:#a62b36;color:white}
+button:focus,input:focus,select:focus{outline:3px solid #a9c2ff;outline-offset:1px}.heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}.heading h2,.panel h2{font-size:19px;margin:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.product-card{border:1px solid #e0e5ee;border-radius:10px;padding:15px;display:flex;flex-direction:column;gap:10px;min-height:200px}.product-card h3{margin:0;font-size:17px}.sku,.muted{color:#687386;font-size:12px}.price{font-size:20px;font-weight:700}.stock{font-size:13px;color:#247246}.stock.out{color:#a62b36}.actions{display:flex;gap:8px;margin-top:auto}.actions button{flex:1}.badge{display:inline-block;background:#edf2ff;color:#183d9c;border-radius:99px;padding:5px 10px;font-size:12px}
+.notice{display:none;padding:12px 14px;border-radius:8px;margin-bottom:16px}.notice.show{display:block}.notice.success{background:#e8f6ed;color:#17643a}.notice.error{background:#fff0f0;color:#92222b}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #edf0f5}.row:last-child{border-bottom:0}.empty{color:#687386;padding:12px 0}.total{text-align:right;font-size:18px;font-weight:700;margin-top:12px}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:14px 0}.field{display:flex;flex-direction:column;gap:6px}.foot{font-size:12px;color:#687386;margin-top:16px}
+</style>
+</head>
+<body>
+<header><h1>ShopEase</h1><p>Product catalog · Shopping cart · Checkout · Order history</p></header>
+<main>
+<div id="message" class="notice" role="status" aria-live="polite" data-testid="global-message"></div>
+<section class="toolbar" aria-label="Catalog controls">
+<label for="category">Category</label><select id="category" data-testid="category-filter"><option value="all">All categories</option><option value="electronics">Electronics</option><option value="accessories">Accessories</option><option value="home">Home</option></select>
+<label for="search">Search</label><input id="search" type="search" placeholder="Search products..." data-testid="product-search">
+<button id="reset" class="secondary" data-testid="reset-demo">Reset demo data</button><span id="cart-count" class="badge" data-testid="cart-count">Cart: 0</span>
+</section>
+<section class="panel"><div class="heading"><h2>Products</h2><span class="muted">Reusable product cards</span></div><div id="products" class="grid" data-testid="product-list"></div></section>
+<section class="panel"><div class="heading"><h2>Shopping cart</h2><button id="clear" class="secondary" data-testid="clear-cart">Clear cart</button></div><div id="cart" data-testid="cart-items"></div><div id="total" class="total" data-testid="cart-total">Total: ₹0.00</div></section>
+<section class="panel"><h2>Checkout</h2><form id="checkout" data-testid="checkout-form">
+<div class="fields">
+<div class="field"><label for="name">Customer name</label><input id="name" name="customerName" required minlength="2" data-testid="customer-name"></div>
+<div class="field"><label for="email">Email</label><input id="email" name="email" type="email" required data-testid="customer-email"></div>
+<div class="field"><label for="payment">Payment method</label><select id="payment" required data-testid="payment-method"><option value="">Select payment method</option><option value="card">Credit/debit card</option><option value="upi">UPI</option><option value="wallet">Wallet</option></select></div>
+</div><button type="submit" data-testid="place-order">Place order</button><p class="muted">Demo only — no real payment is processed.</p></form></section>
+<section class="panel"><div class="heading"><h2>Recent orders</h2><button id="refresh" class="secondary" data-testid="refresh-orders">Refresh orders</button></div><div id="orders" data-testid="order-list"></div></section>
+<p class="foot">Interview exercise: front-end demo with in-memory state, not a production backend.</p>
+</main>
+<script>
+const initial=[
+{id:'P-101',name:'Wireless Headphones',category:'electronics',price:2499,stock:8},
+{id:'P-102',name:'Bluetooth Speaker',category:'electronics',price:1799,stock:5},
+{id:'P-103',name:'USB-C Cable',category:'accessories',price:399,stock:20},
+{id:'P-104',name:'Laptop Stand',category:'accessories',price:999,stock:0},
+{id:'P-105',name:'Desk Lamp',category:'home',price:1299,stock:7},
+{id:'P-106',name:'Smart Plug',category:'electronics',price:799,stock:12},
+{id:'P-107',name:'Mechanical Keyboard',category:'electronics',price:3299,stock:4},
+{id:'P-108',name:'Wireless Mouse',category:'accessories',price:899,stock:0},
+{id:'P-109',name:'Water Bottle',category:'home',price:499,stock:15},
+{id:'P-110',name:'Monitor Light Bar',category:'home',price:2199,stock:3}];
+let products=structuredClone(initial),cart=[],orders=[],nextOrder=1001;
+const $=id=>document.getElementById(id), money=n=>'₹'+n.toFixed(2);
+function message(text,type='success'){$('message').textContent=text;$('message').className='notice show '+type}
+function renderProducts(){
+ const category=$('category').value,search=$('search').value.trim().toLowerCase();
+ const visible=products.filter(p=>(category==='all'||p.category===category)&&p.name.toLowerCase().includes(search));
+ const root=$('products');root.replaceChildren();
+ if(!visible.length){root.innerHTML='<p class="empty">No products found.</p>';return}
+ visible.forEach(p=>{
+  const card=document.createElement('article');card.className='product-card';card.dataset.productId=p.id;card.dataset.testid='product-card';
+  card.innerHTML=`<div class="sku">${p.id} · ${p.category}</div><h3>${p.name}</h3><div class="price">${money(p.price)}</div><div class="stock ${p.stock===0?'out':''}">${p.stock===0?'Out of stock':'In stock: '+p.stock}</div><div class="actions"><button type="button" class="secondary details">Details</button><button type="button" class="add" data-testid="add-to-cart" ${p.stock===0?'disabled':''}>Add to cart</button></div>`;
+  card.querySelector('.details').addEventListener('click',()=>message(`${p.name} — ${p.category}, ${money(p.price)}, stock ${p.stock}.`));
+  card.querySelector('.add').addEventListener('click',()=>add(p.id));root.append(card)
+ })
+}
+function add(id){
+ const p=products.find(x=>x.id===id);if(!p||p.stock<=0){message('This product is unavailable.','error');return}
+ const item=cart.find(x=>x.productId===id);
+ if(item){if(item.quantity>=p.stock){message('Requested quantity exceeds available stock.','error');return}item.quantity++}
+ else cart.push({productId:id,quantity:1});
+ renderCart();message(p.name+' added to cart.')
+}
+function renderCart(){
+ const root=$('cart');root.replaceChildren();
+ if(!cart.length)root.innerHTML='<p class="empty">Your cart is empty.</p>';
+ cart.forEach(item=>{const p=products.find(x=>x.id===item.productId),row=document.createElement('div');row.className='row';row.dataset.productId=item.productId;
+ row.innerHTML=`<div><strong>${p.name}</strong><div class="muted">${money(p.price)} each</div></div><div>Qty: <span class="quantity">${item.quantity}</span></div><div>${money(p.price*item.quantity)}</div><button class="danger remove" type="button">Remove</button>`;
+ row.querySelector('.remove').addEventListener('click',()=>{cart=cart.filter(x=>x.productId!==item.productId);renderCart();message(p.name+' removed from cart.')});root.append(row)});
+ $('cart-count').textContent='Cart: '+cart.reduce((s,x)=>s+x.quantity,0);
+ $('total').textContent='Total: '+money(cart.reduce((s,x)=>s+products.find(p=>p.id===x.productId).price*x.quantity,0))
+}
+function renderOrders(){
+ const root=$('orders');root.replaceChildren();if(!orders.length){root.innerHTML='<p class="empty">No orders yet.</p>';return}
+ orders.forEach(o=>{const row=document.createElement('div');row.className='row';row.dataset.orderId=o.id;row.innerHTML=`<div><strong>${o.id}</strong><div class="muted">${o.customerName} · ${o.email}</div></div><div>${o.itemCount} item(s)</div><div>${money(o.total)}</div><span class="badge">${o.status}</span>`;root.append(row)})
+}
+$('category').addEventListener('change',renderProducts);$('search').addEventListener('input',renderProducts);
+$('clear').addEventListener('click',()=>{cart=[];renderCart();message('Cart cleared.')});
+$('reset').addEventListener('click',()=>{products=structuredClone(initial);cart=[];orders=[];nextOrder=1001;$('checkout').reset();renderProducts();renderCart();renderOrders();message('Demo data reset.')});
+$('refresh').addEventListener('click',()=>{renderOrders();message('Orders refreshed.')});
+$('checkout').addEventListener('submit',e=>{
+ e.preventDefault();if(!cart.length){message('Add at least one product before checkout.','error');return}
+ const customerName=$('name').value.trim(),email=$('email').value.trim(),paymentMethod=$('payment').value;
+ if(customerName.length<2||!email||!paymentMethod){message('Please complete all checkout fields.','error');return}
+ const total=cart.reduce((s,x)=>s+products.find(p=>p.id===x.productId).price*x.quantity,0),itemCount=cart.reduce((s,x)=>s+x.quantity,0);
+ const order={id:'ORD-'+nextOrder++,customerName,email,paymentMethod,itemCount,total,status:'PLACED'};orders.unshift(order);
+ cart.forEach(x=>products.find(p=>p.id===x.productId).stock-=x.quantity);cart=[];
+ renderProducts();renderCart();renderOrders();$('checkout').reset();message('Order '+order.id+' placed successfully.')
+});
+renderProducts();renderCart();renderOrders();
+</script>
+</body>
+</html>
